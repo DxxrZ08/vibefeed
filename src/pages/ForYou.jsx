@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Settings, Sparkles, TrendingUp, Brain, Zap, BarChart3 } from 'lucide-react';
 import ArticleCard from '../components/ArticleCard';
+import VibeLoader from '../components/VibeLoader';
 import { fetchNewsBundle } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { db } from '../firebase';
@@ -152,9 +153,7 @@ const ForYou = () => {
   if (loadingPreferences) {
     return (
       <div className="for-you-page">
-        <div className="loading-spinner">
-          <p>Loading your preferences...</p>
-        </div>
+        <VibeLoader title="Loading your preferences..." compact />
       </div>
     );
   }
@@ -248,15 +247,10 @@ const ForYou = () => {
 
       {/* Articles Grid */}
       {loading ? (
-        <div className="fy-loading-container">
-          <div className="fy-loading-spinner"></div>
-          <p>Running ML algorithms...</p>
-          <div className="fy-loading-steps">
-            <span>✓ Keyword extraction</span>
-            <span>✓ Sentiment analysis</span>
-            <span>→ Calculating relevance...</span>
-          </div>
-        </div>
+        <VibeLoader
+          title="Running ML algorithms..."
+          steps={['✓ Keyword extraction', '✓ Sentiment analysis', '→ Calculating relevance...']}
+        />
       ) : articles.length > 0 ? (
         <>
           <div className="fy-results-header">

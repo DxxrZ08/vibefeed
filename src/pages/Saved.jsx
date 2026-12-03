@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useBookmarks } from '../context/BookmarksContext';
 import { useAuth } from '../context/AuthContext';
 import ArticleCard from '../components/ArticleCard';
+import VibeLoader from '../components/VibeLoader';
 import { Bookmark, Newspaper, ArrowRight, Globe2, Layers3, Sparkles } from 'lucide-react';
 import './Saved.css';
 
@@ -53,9 +54,7 @@ const Saved = () => {
   if (loading) {
     return (
       <div className="saved-page">
-        <div className="loading-spinner">
-          <p>Loading your saved articles...</p>
-        </div>
+        <VibeLoader title="Loading your saved articles..." compact />
       </div>
     );
   }

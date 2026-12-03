@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Newspaper } from 'lucide-react';
 import { listPosts } from '../controllers/postController';
 import { NEWS_CATEGORIES } from '../utils/newsTaxonomy';
+import VibeLoader from '../components/VibeLoader';
 import './NewsDesk.css';
 
 const PAGE_SIZE = 6;
@@ -136,9 +137,7 @@ const NewsDesk = () => {
       )}
 
       {loading ? (
-        <div className="desk-empty-state">
-          <p>Loading Firestore posts...</p>
-        </div>
+        <VibeLoader title="Loading Desk stories..." subtitle="Syncing curated newsroom posts" compact />
       ) : error ? (
         <div className="desk-empty-state error">
           <p>{error}</p>

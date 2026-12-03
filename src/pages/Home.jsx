@@ -4,6 +4,7 @@ import { ArrowUpRight, Brain, Globe2, Radar, RefreshCw, Search, Sparkles, Trendi
 import ArticleCard from '../components/ArticleCard';
 import FilterBar from '../components/FilterBar';
 import VibeScopePanel from '../components/VibeScopePanel';
+import VibeLoader from '../components/VibeLoader';
 import { fetchNewsBundle, fetchVibeScope, searchNews } from '../utils/api';
 import { getCategoryByKey, getCategoryBySlug, getRegionByValue, REGION_PACKS } from '../utils/newsTaxonomy';
 import { useAuth } from '../context/AuthContext';
@@ -366,11 +367,10 @@ const Home = () => {
       </div>
 
       {loading ? (
-        <div className="loading-container">
-          <div className="loading-spinner" />
-          <p>Pulling live headlines and ranking them with Vibefeed intelligence...</p>
-          <span className="loading-subtitle">Fetching sources, building summaries, scoring narrative fit</span>
-        </div>
+        <VibeLoader
+          title="Pulling live headlines and ranking them with VibeFeed intelligence..."
+          subtitle="Fetching sources, building summaries, scoring narrative fit"
+        />
       ) : filteredArticles.length > 0 ? (
         <>
           {topPick && (

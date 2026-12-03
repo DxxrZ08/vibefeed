@@ -156,7 +156,7 @@ const buildFallbackArticles = ({ categoryKey, region, limit }) => {
   });
 };
 
-const normalizeArticle = ({ item, region, categoryKey, index }) => {
+const normalizeArticle = ({ item, region, categoryKey, index, provider = 'google-news-rss' }) => {
   const category = pickCategory(categoryKey);
   const title = stripTags(item.title).replace(/\s+-\s+Google News$/, '');
   const description = stripTags(item.description);
@@ -167,11 +167,11 @@ const normalizeArticle = ({ item, region, categoryKey, index }) => {
   const sentiment = analyzeSentiment(`${title} ${summary}`);
 
   return {
-    id: `${region}-${category.key}-${index}`,
+    id: item.id || `${region}-${category.key}-${index}`,
     title,
     summary,
     description,
-    image: PLACEHOLDER_IMAGE,
+    image: item.image || PLACEHOLDER_IMAGE,
     source,
     date,
     url: stripTags(item.link),
@@ -184,8 +184,117 @@ const normalizeArticle = ({ item, region, categoryKey, index }) => {
     sentimentScore: sentiment.score,
     freshnessScore: getFreshnessScore(date),
     aiEnhanced: false,
-    provider: 'google-news-rss',
+    provider,
   };
+};
+
+const NEWSDATA_CATEGORY_MAP = {
+  general: 'world',
+  technology: 'technology',
+  business: 'business',
+  science: 'science',
+  health: 'health',
+  sports: 'sports',
+  entertainment: 'entertainment',
+};
+
+const fetchNewsDataArticles = async ({ categoryKey, region, limit }) => {
+  const apiKey = process.env.NEWSDATA_API_KEY;
+  if (!apiKey) {
+    throw new Error('NEWSDATA_API_KEY is not configured');
+  }
+
+  const url = new URL('https://newsdata.io/api/1/latest');
+  url.searchParams.set('apikey', apiKey);
+  url.searchParams.set('country', region || 'us');
+  url.searchParams.set('size', String(Math.min(Math.max(limit || 10, 1), 10)));
+
+  const mappedCategory = NEWSDATA_CATEGORY_MAP[categoryKey];
+  if (categoryKey !== 'all' && mappedCategory) {
+    url.searchParams.set('category', mappedCategory);
+  }
+
+  const response = await fetch(url.toString());
+  if (!response.ok) {
+    throw new Error(`NewsData.io request failed (${response.status})`);
+  }
+
+  const data = await response.json();
+  const results = Array.isArray(data?.results) ? data.results : [];
+  if (!results.length) {
+    throw new Error('NewsData.io returned no articles');
+  }
+
+  return results
+    .map((item, index) =>
+      normalizeArticle({
+        item: {
+          id: item.article_id || `newsdata-${region}-${categoryKey}-${index}`,
+          title: item.title || '',
+          description: item.description || item.content || '',
+          link: item.link || '',
+          image: item.image_url || '',
+          source: item.source_name || item.source_id || 'NewsData.io',
+          pubDate: item.pubDate || new Date().toISOString(),
+        },
+        region,
+        categoryKey,
+        index,
+        provider: 'newsdata.io',
+      })
+    )
+    .filter((article) => article.title)
+    .slice(0, limit);
+};
+
+const fetchCurrentsArticles = async ({ categoryKey, region, limit }) => {
+  const apiKey = process.env.CURRENTS_API_KEY;
+  if (!apiKey) {
+    throw new Error('CURRENTS_API_KEY is not configured');
+  }
+
+  const url = new URL('https://api.currentsapi.services/v1/latest-news');
+  url.searchParams.set('apiKey', apiKey);
+  if (region) {
+    url.searchParams.set('country', region.toUpperCase());
+  }
+
+  const mappedCategory = NEWSDATA_CATEGORY_MAP[categoryKey];
+  if (categoryKey !== 'all' && mappedCategory) {
+    url.searchParams.set('category', mappedCategory);
+  }
+
+  const response = await fetch(url.toString());
+  if (!response.ok) {
+    throw new Error(`Currents API request failed (${response.status})`);
+  }
+
+  const data = await response.json();
+  const results = Array.isArray(data?.news) ? data.news : [];
+  if (!results.length) {
+    throw new Error('Currents API returned no articles');
+  }
+
+  return results
+    .map((item, index) =>
+      normalizeArticle({
+        item: {
+          id: item.id || `currents-${region}-${categoryKey}-${index}`,
+          title: item.title || '',
+          description: item.description || '',
+          link: item.url || '',
+          image: item.image && item.image !== 'None' ? item.image : '',
+          source: item.author || 'Currents API',
+          pubDate: item.published || new Date().toISOString(),
+        },
+        region,
+        categoryKey,
+        index,
+        provider: 'currents-api',
+      })
+    )
+    .filter((article) => article.title)
+    .slice(0, limit);
 };
 
 const fetchRssArticles = async ({ categoryKey, region, limit }) => {
@@ -282,10 +391,28 @@ const buildLiveFeed = async ({ category = 'all', region = 'us', limit = 18, inte
   if (cached) return { ...cached, cached: true };
 
   let articles = [];
-  try {
-    articles = await fetchRssArticles({ categoryKey: category, region, limit });
-  } catch {
-    articles = buildFallbackArticles({ categoryKey: category, region, limit });
+  if (process.env.NEWSDATA_API_KEY) {
+    try {
+      articles = await fetchNewsDataArticles({ categoryKey: category, region, limit });
+    } catch {
+      articles = [];
+    }
+  }
+
+  if (!articles.length && process.env.CURRENTS_API_KEY) {
+    try {
+      articles = await fetchCurrentsArticles({ categoryKey: category, region, limit });
+    } catch {
+      articles = [];
+    }
+  }
+
+  if (!articles.length) {
+    try {
+      articles = await fetchRssArticles({ categoryKey: category, region, limit });
+    } catch {
+      articles = buildFallbackArticles({ categoryKey: category, region, limit });
+    }
   }
 
   const enriched = enrichArticles(articles, normalizedInterests).sort((a, b) => b.relevanceScore - a.relevanceScore);
